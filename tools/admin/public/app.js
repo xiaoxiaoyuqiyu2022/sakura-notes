@@ -15,8 +15,20 @@ async function refresh() {
   $("#drafts").textContent = posts.filter(p => p.draft).length;
   renderPosts();
   const status = await api("/api/status");
-  $("#git-label").textContent = status.isRepo ? `Git · ${status.branch || "已连接"}` : "Git 尚未初始化";
-  $("#git-label").previousElementSibling.style.background = status.isRepo ? "#8cbd9c" : "#d8b36f";
+  const labels = {
+    synced: "已同步到 GitHub",
+    ahead: `待推送 ${status.ahead} 条提交`,
+    behind: `GitHub 有 ${status.behind} 条更新`,
+    diverged: "本地与 GitHub 已分叉",
+    changes: "本地有未提交修改",
+    "fetch-error": "无法检查 GitHub 状态"
+  };
+  $("#git-label").textContent = status.isRepo
+    ? `${status.branch || "Git"} · ${labels[status.state] || status.message}`
+    : "Git 尚未初始化";
+  const dot = $("#git-label").previousElementSibling;
+  dot.style.background = status.state === "synced" ? "#8cbd9c" : (status.state === "fetch-error" || status.state === "diverged" ? "#d87979" : "#d8b36f");
+  $("#git-label").title = status.message || "";
 }
 function renderPosts() {
   const q = $("#search").value.trim().toLowerCase();

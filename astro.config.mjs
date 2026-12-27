@@ -2,7 +2,7 @@ import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 
 export default defineConfig({
-  site: "https://YOUR_GITHUB_USERNAME.github.io",
-  base: "/YOUR_REPOSITORY_NAME",
+  site: "https://xiaoxiaoyuqiyu2022.github.io",
+  base: "/sakura-notes",
   integrations: [sitemap()],
 });

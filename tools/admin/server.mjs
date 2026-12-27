@@ -74,18 +74,68 @@ const git = async (args) => {
   }
 };
 
+const managedPath = (p) => p === "src/content/blog" || p.startsWith("src/content/blog/") || p === "public/images" || p.startsWith("public/images/");
+
+async function getGitSyncStatus({ fetchRemote = true } = {}) {
+  const status = await git(["status", "--porcelain"]);
+  if (!status.ok) return { isRepo: false, message: status.stderr || "当前目录不是 Git 仓库" };
+
+  const branchResult = await git(["branch", "--show-current"]);
+  const branch = branchResult.stdout;
+  const remote = await git(["remote", "get-url", "origin"]);
+  const upstreamResult = await git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
+  let upstream = upstreamResult.ok ? upstreamResult.stdout : "";
+  let fetchError = "";
+
+  if (remote.ok && fetchRemote) {
+    const fetch = await git(["fetch", "origin", "--prune"]);
+    if (!fetch.ok) fetchError = fetch.stderr || "无法从 origin 获取最新状态";
+  }
+
+  // 即使没有设置 upstream，也尝试比较 origin/<当前分支>。
+  let compareRef = upstream;
+  if (!compareRef && branch) {
+    const candidate = `refs/remotes/origin/${branch}`;
+    const exists = await git(["show-ref", "--verify", "--quiet", candidate]);
+    if (exists.ok) compareRef = `origin/${branch}`;
+  }
+
+  let ahead = 0, behind = 0, compareError = "";
+  if (compareRef) {
+    const counts = await git(["rev-list", "--left-right", "--count", `HEAD...${compareRef}`]);
+    if (counts.ok) {
+      const parts = counts.stdout.split(/\s+/).map(Number);
+      ahead = parts[0] || 0;
+      behind = parts[1] || 0;
+    } else compareError = counts.stderr;
+  } else {
+    const hasOriginBranch = await git(["ls-remote", "--heads", "origin", branch]);
+    if (hasOriginBranch.ok && hasOriginBranch.stdout) {
+      compareError = "远程分支存在，但尚未建立 upstream；发布时会自动建立关联。";
+    }
+  }
+
+  const staged = await git(["diff", "--cached", "--name-only"]);
+  const unstaged = await git(["diff", "--name-only"]);
+  const untracked = await git(["ls-files", "--others", "--exclude-standard"]);
+  const localChanges = [staged.stdout, unstaged.stdout, untracked.stdout].filter(Boolean).join("\n");
+  let state = "synced", message = "本地与 GitHub 已同步";
+  if (behind > 0 && ahead > 0) { state = "diverged"; message = "本地与 GitHub 已分叉，需要先同步远程更新"; }
+  else if (behind > 0) { state = "behind"; message = `GitHub 有 ${behind} 条新提交，本地需要先更新`; }
+  else if (ahead > 0) { state = "ahead"; message = `有 ${ahead} 条本地提交尚未推送`; }
+  else if (localChanges) { state = "changes"; message = "本地有尚未提交的文件修改"; }
+  if (fetchError) { state = "fetch-error"; message = `无法检查 GitHub 最新状态：${fetchError}`; }
+
+  return {
+    isRepo: true, gitAvailable: true, branch, hasRemote: remote.ok,
+    remoteUrl: remote.stdout || "", upstream, ahead, behind,
+    changes: localChanges, stagedChanges: staged.stdout || "",
+    state, message, fetchError, compareError
+  };
+}
+
 app.get("/api/status", async (_req, res) => {
-  const status = await git(["status", "--short"]);
-  const branch = await git(["branch", "--show-current"]);
-  const remote = await git(["remote", "-v"]);
-  res.json({
-    gitAvailable: status.ok || !status.stderr.includes("not a git repository"),
-    isRepo: status.ok,
-    branch: branch.stdout || "",
-    hasRemote: Boolean(remote.stdout),
-    changes: status.stdout,
-    message: status.ok ? "Git 仓库已连接" : "当前目录尚未初始化 Git 仓库"
-  });
+  res.json(await getGitSyncStatus());
 });
 
 app.get("/api/posts", async (_req, res) => {
@@ -230,16 +280,66 @@ app.get("/api/git/status", async (_req, res) => {
   res.json({ ...result, isRepo: result.ok });
 });
 app.post("/api/git/publish", async (_req, res) => {
-  const status = await git(["status", "--porcelain"]);
-  if (!status.ok) return res.status(400).json({ error: "Git 不可用或当前目录不是 Git 仓库。请先配置 Git。" });
-  if (!status.stdout) return res.json({ ok: true, message: "没有需要发布的文件变更。" });
-  const add = await git(["add", "src/content/blog", "public/images"]);
-  if (!add.ok) return res.status(500).json({ error: add.stderr });
-  const commit = await git(["commit", "-m", "更新博客内容"]);
-  if (!commit.ok) return res.status(500).json({ error: commit.stderr });
-  const push = await git(["push"]);
-  if (!push.ok) return res.status(500).json({ error: `本地提交已完成，但推送失败：${push.stderr}` });
-  res.json({ ok: true, message: "发布成功！GitHub Actions 正在自动部署。" });
+  const before = await git(["status", "--porcelain"]);
+  if (!before.ok) return res.status(400).json({ error: "Git 不可用或当前目录不是 Git 仓库。" });
+
+  // 不擅自把用户手动暂存的其他项目文件混进文章发布提交。
+  const alreadyStaged = await git(["diff", "--cached", "--name-only"]);
+  if (!alreadyStaged.ok) return res.status(500).json({ error: alreadyStaged.stderr });
+  const unrelated = alreadyStaged.stdout.split("\n").filter(Boolean).filter(p => !managedPath(p));
+  if (unrelated.length) {
+    return res.status(409).json({
+      error: `检测到你手动暂存了非文章文件，后台为避免误提交已停止：\n${unrelated.join("\n")}\n请先自行提交这些文件，或取消暂存后再发布。`
+    });
+  }
+
+  const add = await git(["add", "-A", "--", "src/content/blog", "public/images"]);
+  if (!add.ok) return res.status(500).json({ error: `暂存文章和图片失败：${add.stderr}` });
+
+  const staged = await git(["diff", "--cached", "--name-only"]);
+  if (!staged.ok) return res.status(500).json({ error: staged.stderr });
+  if (staged.stdout) {
+    const commit = await git(["commit", "-m", "更新博客内容"]);
+    if (!commit.ok) return res.status(500).json({ error: `创建提交失败：${commit.stderr}` });
+  }
+
+  const branchResult = await git(["branch", "--show-current"]);
+  const branch = branchResult.stdout;
+  if (!branch) return res.status(400).json({ error: "无法识别当前分支，请先创建并切换到一个分支。" });
+
+  const remote = await git(["remote", "get-url", "origin"]);
+  if (!remote.ok) return res.status(400).json({ error: "没有配置 origin 远程仓库，请先运行 git remote add origin ..." });
+
+  const fetch = await git(["fetch", "origin", "--prune"]);
+  if (!fetch.ok) return res.status(502).json({ error: `本地提交已保留，但无法检查 GitHub 最新状态：${fetch.stderr}` });
+
+  const remoteRef = `refs/remotes/origin/${branch}`;
+  const remoteBranch = await git(["show-ref", "--verify", "--quiet", remoteRef]);
+  let push;
+  if (remoteBranch.ok) {
+    const counts = await git(["rev-list", "--left-right", "--count", `HEAD...origin/${branch}`]);
+    if (!counts.ok) return res.status(500).json({ error: `无法比较本地与 GitHub：${counts.stderr}` });
+    const [ahead, behind] = counts.stdout.split(/\s+/).map(Number);
+    if (behind > 0) {
+      return res.status(409).json({
+        error: `GitHub 比本地多 ${behind} 条提交。为避免覆盖远程更新，后台没有强制推送。请先在电脑上执行 git pull --rebase origin ${branch}，解决可能的冲突后再发布。`
+      });
+    }
+    if (ahead === 0) {
+      return res.json({ ok: true, message: "已同步：没有待推送的提交。" });
+    }
+    push = await git(["push", "-u", "origin", branch]);
+  } else {
+    // 远程分支尚不存在时，首次推送并建立 upstream。
+    push = await git(["push", "-u", "origin", branch]);
+  }
+
+  if (!push.ok) return res.status(502).json({ error: `本地提交已保留，但推送 GitHub 失败：${push.stderr}` });
+  const after = await getGitSyncStatus();
+  if (after.behind > 0 || after.ahead > 0 || after.fetchError) {
+    return res.status(502).json({ error: `推送命令已完成，但复查同步状态未通过：${after.message}` });
+  }
+  res.json({ ok: true, message: "发布成功！本地与 GitHub 已同步，GitHub Actions 将自动部署。", sync: after });
 });
 
 app.get("/api/images/list", async (_req, res) => {
