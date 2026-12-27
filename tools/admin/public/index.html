@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff8fa"><title>Sakura Admin · 春日手帖</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span>✿</span><div><b>Sakura Admin</b><small>春日手帖 · 内容管理</small></div></a>
+      <div class="nav-label">WORKSPACE</div>
+      <button class="nav active" data-view="posts">▤ <span>文章管理</span></button>
+      <button class="nav" data-view="images">▧ <span>图片素材</span></button>
+      <div class="sidebar-bottom"><span class="dot"></span><span id="git-label">正在检查 Git...</span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><span class="eyebrow">YOUR PERSONAL SPACE</span><h1 id="page-title">文章管理</h1></div><button id="new-post" class="primary">＋ 新建文章</button></header>
+      <section id="posts-view">
+        <div class="stats"><div><small>文章总数</small><strong id="total">—</strong></div><div><small>已发布</small><strong id="published">—</strong></div><div><small>草稿</small><strong id="drafts">—</strong></div></div>
+        <div class="toolbar"><input id="search" placeholder="搜索文章标题、分类……"><button id="refresh" class="ghost">↻ 刷新</button></div>
+        <div id="post-list" class="post-list"></div>
+      </section>
+      <section id="editor-view" class="hidden">
+        <div class="editor-toolbar"><button id="back" class="ghost">← 返回列表</button><span id="save-state" class="muted">自动保存已开启</span><div class="toolbar-actions"><button id="history-btn" class="ghost">◷ 历史版本</button><button id="save-btn" class="secondary">保存草稿</button><button id="publish-btn" class="primary">发布到 GitHub ↑</button></div></div>
+        <div class="meta-grid">
+          <label class="wide">文章标题<input id="title" placeholder="写一个标题吧"></label>
+          <label>文章分类<input id="category" value="随笔"></label>
+          <label>发布日期<input id="date" type="date"></label>
+          <label class="wide">文章摘要<input id="description" placeholder="简短介绍这篇文章"></label>
+          <label class="wide">标签（用逗号分隔）<input id="tags" placeholder="生活, 随笔"></label>
+        </div>
+        <div class="draft-toggle"><label><input id="draft" type="checkbox" checked> 保存为草稿（不在网站公开显示）</label><span id="file-name" class="muted"></span></div>
+        <div class="workbench"><section class="pane"><div class="pane-head">MARKDOWN 编辑器 <span>支持 Markdown</span></div><textarea id="body" spellcheck="false" placeholder="在这里开始写作……
+
+## 一个小标题
+
+写下你的故事。"></textarea></section><section class="pane preview-pane"><div class="pane-head">实时预览 <span>PREVIEW</span></div><article id="preview" class="markdown"><p class="muted">文章预览会显示在这里。</p></article></section></div>
+      </section>
+      <section id="images-view" class="hidden">
+        <div class="upload-card"><div class="upload-icon">✿</div><h2>把灵感放进来</h2><p>上传图片后会保存到博客的 public/images/ 目录。</p><label class="upload-button">选择图片<input id="image-input" type="file" accept="image/*" hidden></label><div id="upload-result"></div></div>
+        <div id="image-list" class="image-list"></div>
+      </section>
+    </main>
+  </div>
+  <dialog id="history-dialog"><div class="dialog-head"><h2>历史版本</h2><button id="close-history" class="icon-btn">×</button></div><p class="muted">每次保存前都会自动留存一份快照，可以恢复旧内容。</p><div id="history-list"></div></dialog>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body></html>

@@ -1,0 +1,20 @@
+{
+  "name": "sakura-notes",
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "admin": "node tools/admin/server.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.2.1",
+    "astro": "^5.1.0",
+    "express": "^4.21.2",
+    "gray-matter": "^4.0.3",
+    "marked": "^15.0.7",
+    "multer": "^1.4.5-lts.1",
+    "sanitize-html": "^2.14.0"
+  }
+}

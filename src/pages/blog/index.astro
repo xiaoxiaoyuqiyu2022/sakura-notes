@@ -1,0 +1,35 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getCollection } from "astro:content";
+const posts = (await getCollection("blog", ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+---
+<BaseLayout title="文章">
+  <section class="page-intro" data-reveal>
+    <p class="eyebrow">THE JOURNAL</p><h1>文字与日常</h1>
+    <p>一些想法，一些片段，还有慢慢积累起来的生活。</p>
+  </section>
+  <section class="post-list" data-reveal>
+    {posts.map((post) => (
+      <a class="post-row" href={`${import.meta.env.BASE_URL}blog/${post.id}/`}>
+        <div class="post-date">{post.data.pubDate.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}</div>
+        <div class="post-copy"><span>{post.data.category}</span><h2>{post.data.title}</h2><p>{post.data.description}</p></div>
+        <span class="post-arrow">↗</span>
+      </a>
+    ))}
+  </section>
+</BaseLayout>
+<style>
+  .page-intro { padding: 90px 0 55px; }
+  .eyebrow { color: #b79ca4; font-size: 10px; letter-spacing: .2em; }
+  h1 { margin: 18px 0 12px; font: 500 clamp(34px, 6vw, 48px) var(--serif); letter-spacing: .08em; }
+  .page-intro > p:last-child { color: var(--muted); font: 13px var(--serif); }
+  .post-row { display: grid; grid-template-columns: 110px 1fr 20px; gap: 22px; align-items: center; padding: 25px 4px; border-top: 1px solid var(--line); }
+  .post-date { color: #b6a7ab; font-size: 11px; }
+  .post-copy > span { color: var(--pink-deep); font-size: 10px; }
+  h2 { margin: 4px 0; font: 500 17px var(--serif); }
+  .post-copy p { margin: 0; color: #a99a9e; font-size: 12px; }
+  .post-arrow { color: #c8a4ae; }
+  .post-row:hover .post-arrow { transform: translate(3px,-3px); }
+  @media(max-width:600px) { .post-row { grid-template-columns: 1fr 18px; gap: 5px; } .post-date,.post-copy { grid-column:1; } .post-arrow { grid-column:2; grid-row:1 / span 2; } }
+</style>

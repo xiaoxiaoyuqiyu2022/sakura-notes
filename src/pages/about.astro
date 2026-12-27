@@ -1,0 +1,21 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout title="关于">
+  <section class="about" data-reveal>
+    <p class="eyebrow">A LITTLE ABOUT ME</p>
+    <h1>关于这个<br /><em>小小的空间。</em></h1>
+    <p>你好，欢迎来访。</p>
+    <p>这里是我在网络世界中的一处安静角落。我会在这里写下日常、兴趣、读过的书、喜欢的作品，以及学习和创造时留下的笔记。</p>
+    <p>希望你也能在这里，找到一点轻松的时间。</p>
+    <div class="signature">— 祝今天也有好心情 ✿</div>
+  </section>
+</BaseLayout>
+<style>
+  .about { max-width: 650px; margin: 0 auto; padding: 110px 0 70px; }
+  .eyebrow { color: #b79ca4; font-size: 10px; letter-spacing: .2em; }
+  h1 { margin: 28px 0 38px; font: 500 clamp(38px, 7vw, 58px)/1.5 var(--serif); letter-spacing: .06em; }
+  h1 em { color: var(--pink-deep); font-style: normal; }
+  .about > p:not(.eyebrow) { color: #8f8085; font: 14px/2.4 var(--serif); }
+  .signature { margin-top: 45px; color: var(--pink-deep); font: 13px var(--serif); }
+</style>
